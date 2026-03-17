@@ -1,0 +1,93 @@
+Options -Indexes
+Options +FollowSymLinks
+
+# ── HTTPS Yönlendirme (canlı ortamda açın) ────────────────────
+# RewriteCond %{HTTPS} off
+# RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+# ── WWW Yönlendirme (isteğe göre açın) ───────────────────────
+# RewriteCond %{HTTP_HOST} !^www\. [NC]
+# RewriteRule ^ https://www.%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+RewriteEngine On
+
+# ── Alt dizin desteği ─────────────────────────────────────────
+# Eğer site domain root'unda ise bu satırı silin veya / yapın.
+# RewriteBase /cms_coffeebrew/
+RewriteBase /
+# Gerçek dosya veya dizin varsa doğrudan sun
+RewriteCond %{REQUEST_FILENAME} -f [OR]
+RewriteCond %{REQUEST_FILENAME} -d
+RewriteRule ^ - [L]
+
+# Admin panelini doğrudan çalıştır (router'a uğratma)
+RewriteRule ^admin(/.*)?$ admin$1 [L]
+
+# Uploads ve assets doğrudan sun
+RewriteRule ^uploads/(.*)$ uploads/$1 [L]
+RewriteRule ^assets/(.*)$ assets/$1 [L]
+
+# ── SEO: robots.txt & sitemap.xml yönlendirmeleri ─────────────
+RewriteRule ^ads\.txt$        ads-txt.php   [L]
+RewriteRule ^robots\.txt$     robots.php    [L]
+RewriteRule ^sitemap\.xml$    sitemap.php   [L]
+RewriteRule ^sitemap-news\.xml$ sitemap.php?type=news [L,QSA]
+RewriteRule ^sitemap-posts\.xml$ sitemap.php?type=posts [L,QSA]
+RewriteRule ^sitemap-pages\.xml$ sitemap.php?type=pages [L,QSA]
+RewriteRule ^sitemap-categories\.xml$ sitemap.php?type=categories [L,QSA]
+
+# Her şeyi router.php'e yönlendir, query string'i koru
+RewriteRule ^ router.php [L,QSA]
+
+# ── Güvenlik Başlıkları ───────────────────────────────────────
+<IfModule mod_headers.c>
+    Header set X-Content-Type-Options "nosniff"
+    Header set X-Frame-Options "SAMEORIGIN"
+    Header set X-XSS-Protection "1; mode=block"
+    Header set Referrer-Policy "no-referrer-when-downgrade"
+    # Cache-Control: sitemap ve robots için ayrı TTL
+    <FilesMatch "(sitemap|robots)\.php$">
+        Header set Cache-Control "public, max-age=3600"
+    </FilesMatch>
+</IfModule>
+
+# ── PHP Hata Gösterimi (canlıda kapatın) ─────────────────────
+php_flag display_errors off
+php_flag log_errors on
+
+# ── Gzip Sıkıştırma ──────────────────────────────────────────
+<IfModule mod_deflate.c>
+    AddOutputFilterByType DEFLATE text/html text/plain text/css
+    AddOutputFilterByType DEFLATE application/javascript application/json
+    AddOutputFilterByType DEFLATE application/xml text/xml
+    AddOutputFilterByType DEFLATE image/svg+xml
+</IfModule>
+
+# ── Tarayıcı Önbelleği ────────────────────────────────────────
+<IfModule mod_expires.c>
+    ExpiresActive On
+    ExpiresByType image/jpg  "access plus 1 month"
+    ExpiresByType image/jpeg "access plus 1 month"
+    ExpiresByType image/png  "access plus 1 month"
+    ExpiresByType image/webp "access plus 1 month"
+    ExpiresByType text/css   "access plus 1 week"
+    ExpiresByType application/javascript "access plus 1 week"
+    ExpiresByType application/xml "access plus 1 hour"
+    ExpiresByType text/xml   "access plus 1 hour"
+</IfModule>
+
+# ── Hassas Dosyaları Koru ─────────────────────────────────────
+<Files "config.php">
+    Order Allow,Deny
+    Deny from all
+</Files>
+<Files "ping.php">
+# ──    Order Allow,Deny
+# ──    Deny from all
+    # Admin panelinden fetch ile çağrılır, dışarıdan erişilemez
+# ──    Allow from 127.0.0.1
+</Files>
+<FilesMatch "\.(sql|log|env|bak)$">
+    Order Allow,Deny
+    Deny from all
+</FilesMatch>
